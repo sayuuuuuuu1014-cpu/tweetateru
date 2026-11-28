@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="ja" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>誰のツイート？ - 身内ポスト当てクイズ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Canvas Confetti for celebratory effects -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- Tone.js for subtle optional synthesized sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            xblue: {
+              500: '#1d9bf0',
+              600: '#1a8cd8',
+            },
+            xdark: {
+              bg: '#000000',
+              card: '#16181c',
+              border: '#2f3336',
+              text: '#e7e9ea',
+              muted: '#71767b'
+            }
+          },
+          animation: {
+            'pop-in': 'popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'shake': 'shake 0.4s cubic-bezier(.36,.07,.19,.97) both',
+            'flip-reveal': 'flipReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+          },
+          keyframes: {
+            popIn: {
+              '0%': { opacity: '0', transform: 'translateY(14px) scale(0.97)' },
+              '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+            },
+            shake: {
+              '10%, 90%': { transform: 'translate3d(-2px, 0, 0)' },
+              '20%, 80%': { transform: 'translate3d(4px, 0, 0)' },
+              '30%, 50%, 70%': { transform: 'translate3d(-6px, 0, 0)' },
+              '40%, 60%': { transform: 'translate3d(6px, 0, 0)' }
+            },
+            flipReveal: {
+              '0%': { opacity: '0.2', transform: 'scale(0.95)' },
+              '50%': { opacity: '1', transform: 'scale(1.02)' },
+              '100%': { opacity: '1', transform: 'scale(1)' },
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 163, 175, 0.6);
+    }
+    .tap-highlight-none {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-xdark-bg dark:text-xdark-text transition-colors duration-200 min-h-screen flex flex-col font-sans selection:bg-xblue-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-black/80 border-b border-slate-200 dark:border-xdark-border">
+    <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <!-- Brand / Title -->
+      <button onclick="goHome()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="w-9 h-9 rounded-full bg-xblue-500 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <!-- X / Bird-ish Quote Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-tight">誰のツイート？</h1>
+          <p class="text-[11px] text-slate-500 dark:text-xdark-muted hidden sm:block">身内ポスト当てクイズ</p>
+        </div>
+      </button>
+
+      <!-- Header Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Sound Toggle -->
+        <button id="btn-sound" onclick="toggleSound()" title="効果音 ON/OFF" class="p-2.5 rounded-full hover:bg-slate-100 dark:hover:bg-xdark-card text-slate-600 dark:text-slate-300 transition-colors">
+          <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+
+        <!-- Dark Mode Toggle -->
+        <button onclick="toggleTheme()" title="ダークモード切替" class="p-2.5 rounded-full hover:bg-slate-100 dark:hover:bg-xdark-card text-slate-600 dark:text-slate-300 transition-colors">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+
+        <!-- Manage Data Button -->
+        <button onclick="openDataModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-bold bg-slate-100 hover:bg-slate-200 dark:bg-xdark-card dark:hover:bg-zinc-800 border border-slate-200 dark:border-xdark-border transition-all active:scale-95">
+          <svg class="w-4 h-4 text-xblue-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          <span>データ管理</span>
+          <span id="badge-total-tweets" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full bg-xblue-500/15 text-xblue-600 dark:text-xblue-500 font-extrabold">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+
+    <!-- ==================== VIEW 1: START / LOBBY SCREEN ==================== -->
+    <section id="view-lobby" class="space-y-6 animate-pop-in">
+      <!-- Hero Banner -->
+      <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl p-6 sm:p-8 shadow-sm text-center space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-xblue-500/10 text-xblue-600 dark:text-xblue-500 text-xs font-bold">
+          <span>🔥 通話・飲み会・暇つぶしに最適</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black tracking-tight">
+          このポスト、誰のつぶやき？
+        </h2>
+        <p class="text-sm sm:text-base text-slate-600 dark:text-xdark-muted max-w-md mx-auto leading-relaxed">
+          アイコンと名前が隠されたタイムラインの投稿から、どのメンバーのツイートかを推理しよう！
+        </p>
+
+        <!-- Registered Members Preview Pills -->
+        <div class="pt-2">
+          <div class="text-xs font-bold text-slate-400 dark:text-xdark-muted uppercase tracking-wider mb-2.5">
+            現在の登録メンバー（<span id="lobby-member-count">0</span>人 / 計<span id="lobby-tweet-count">0</span>ポスト）
+          </div>
+          <div id="lobby-members-list" class="flex flex-wrap justify-center gap-2">
+            <!-- Injected via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Settings Card -->
+      <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl p-6 shadow-sm space-y-6">
+        <!-- Setting 1: Question Mode -->
+        <div class="space-y-2.5">
+          <label class="block text-sm font-bold text-slate-700 dark:text-slate-200">
+            1. 出題モードを選択
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="mode-selector">
+            <button type="button" data-mode="all" onclick="selectGameMode('all')" class="mode-btn p-3.5 rounded-2xl border-2 text-left transition-all border-xblue-500 bg-xblue-500/5 dark:bg-xblue-500/10">
+              <div class="font-bold text-sm flex items-center justify-between">
+                <span>全問ランダム</span>
+                <span class="text-xblue-500 text-xs">重複なし</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-xdark-muted mt-1">登録済みの全ツイートを1周出題</p>
+            </button>
+
+            <button type="button" data-mode="10" onclick="selectGameMode('10')" class="mode-btn p-3.5 rounded-2xl border-2 border-slate-200 dark:border-xdark-border hover:border-slate-300 dark:hover:border-zinc-700 text-left transition-all">
+              <div class="font-bold text-sm flex items-center justify-between">
+                <span>10問チャレンジ</span>
+                <span class="text-amber-500 text-xs">サクッと</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-xdark-muted mt-1">ランダム10問で正答率を競う</p>
+            </button>
+
+            <button type="button" data-mode="endless" onclick="selectGameMode('endless')" class="mode-btn p-3.5 rounded-2xl border-2 border-slate-200 dark:border-xdark-border hover:border-slate-300 dark:hover:border-zinc-700 text-left transition-all">
+              <div class="font-bold text-sm flex items-center justify-between">
+                <span>エンドレス</span>
+                <span class="text-emerald-500 text-xs">無限</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-xdark-muted mt-1">気が済むまでランダム出題</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Setting 2: Answer Style -->
+        <div class="space-y-2.5">
+          <label class="block text-sm font-bold text-slate-700 dark:text-slate-200">
+            2. 回答スタイルを選択
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="style-selector">
+            <button type="button" data-style="choice" onclick="selectAnswerStyle('choice')" class="style-btn p-3.5 rounded-2xl border-2 border-xblue-500 bg-xblue-500/5 dark:bg-xblue-500/10 text-left transition-all">
+              <div class="font-bold text-sm flex items-center gap-2">
+                <span>👆 選択肢ボタンモード</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-xdark-muted mt-1">画面上のメンバーボタンをタップして回答（1人〜画面共有プレイ向け）</p>
+            </button>
+
+            <button type="button" data-style="oral" onclick="selectAnswerStyle('oral')" class="style-btn p-3.5 rounded-2xl border-2 border-slate-200 dark:border-xdark-border hover:border-slate-300 dark:hover:border-zinc-700 text-left transition-all">
+              <div class="font-bold text-sm flex items-center gap-2">
+                <span>🗣️ 口頭・早押しモード</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-xdark-muted mt-1">選択肢を隠し「答えを見る」で発表（Discord通話やオフライン向け）</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Start Button -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-3">
+          <button onclick="startGame()" class="flex-1 py-4 px-6 rounded-full bg-xblue-500 hover:bg-xblue-600 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-xblue-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+            <span>ゲームスタート！</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+          <button onclick="openDataModal()" class="py-4 px-6 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 font-bold text-sm text-slate-700 dark:text-slate-200 transition-all active:scale-[0.98]">
+            身内ツイートを登録・編集
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: GAMEPLAY SCREEN ==================== -->
+    <section id="view-game" class="hidden space-y-5">
+      <!-- Top Status Bar (Progress, Score, Streak) -->
+      <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex items-center gap-3">
+          <span id="game-progress-badge" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-xs font-extrabold">
+            第 1 / 10 問
+          </span>
+          <button onclick="toggleMidGameStyle()" title="回答スタイルを切り替え" class="text-xs font-semibold text-xblue-500 hover:underline">
+            <span id="mid-style-label">選択肢モード</span> ⇄
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-bold">
+          <div class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+            <span>正解:</span>
+            <span id="stat-correct" class="text-base font-black">0</span>
+          </div>
+          <div class="h-3.5 w-[1px] bg-slate-200 dark:bg-xdark-border"></div>
+          <div class="flex items-center gap-1 text-amber-500">
+            <span>🔥 連続:</span>
+            <span id="stat-streak" class="text-base font-black">0</span>
+          </div>
+          <button onclick="finishGameEarly()" class="ml-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors">
+            終了
+          </button>
+        </div>
+      </div>
+
+      <!-- X (Twitter) Style Post Card -->
+      <div id="tweet-card" class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl p-5 sm:p-7 shadow-md transition-all duration-300 relative overflow-hidden">
+        <!-- Result Stamp Overlay (Subtle top-right pill when revealed) -->
+        <div id="reveal-banner" class="hidden mb-4 px-4 py-2.5 rounded-2xl flex items-center justify-between text-sm font-bold animate-pop-in">
+          <div class="flex items-center gap-2">
+            <span id="reveal-banner-icon" class="text-lg">🎉</span>
+            <span id="reveal-banner-text">正解！</span>
+          </div>
+          <span id="reveal-banner-sub" class="text-xs opacity-80"></span>
+        </div>
+
+        <!-- Post Header: Hidden vs Revealed Author -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <!-- Avatar -->
+            <div id="post-avatar" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-200 dark:bg-zinc-800 flex items-center justify-center text-xl sm:text-2xl font-black text-slate-400 dark:text-zinc-500 select-none shrink-0 border-2 border-slate-100 dark:border-zinc-700 transition-all">
+              ？
+            </div>
+            <!-- Name & Handle -->
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span id="post-author-name" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-400 dark:text-zinc-500">
+                  ？？？
+                </span>
+                <svg id="post-verified-badge" class="w-4 h-4 text-xblue-500 hidden" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z"/>
+                </svg>
+              </div>
+              <div id="post-author-handle" class="text-xs sm:text-sm text-slate-400 dark:text-xdark-muted font-medium">
+                @mystery_member
+              </div>
+            </div>
+          </div>
+
+          <!-- X Logo Watermark -->
+          <div class="text-slate-300 dark:text-zinc-700">
+            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Tweet Content Text -->
+        <div class="my-5 sm:my-6">
+          <p id="post-content" class="text-lg sm:text-xl leading-relaxed whitespace-pre-wrap break-words font-medium text-slate-900 dark:text-xdark-text">
+            <!-- Tweet text injected here -->
+          </p>
+        </div>
+
+        <!-- Metadata (Dummy Timestamp & Client) -->
+        <div class="text-xs sm:text-sm text-slate-500 dark:text-xdark-muted pb-3.5 border-b border-slate-100 dark:border-xdark-border flex flex-wrap items-center gap-1.5">
+          <span id="post-timestamp">午後11:42 · 2025年10月14日</span>
+          <span>·</span>
+          <span class="text-xblue-500 font-medium">Twitter for iPhone</span>
+        </div>
+
+        <!-- Dummy Engagement Metrics -->
+        <div class="pt-3.5 flex items-center justify-between text-slate-500 dark:text-xdark-muted text-xs sm:text-sm select-none">
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            <span id="metric-reply">2</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span id="metric-rt">0</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+            <span id="metric-like">7</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <span id="metric-view">48</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== ANSWER INTERACTION AREA ==================== -->
+      <!-- 1. Choice Buttons Area -->
+      <div id="area-choices" class="space-y-3">
+        <div class="text-xs font-bold text-slate-500 dark:text-xdark-muted text-center">
+          ▼ このツイートの投稿者をタップして回答！
+        </div>
+        <div id="choices-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <!-- Member buttons injected via JS -->
+        </div>
+      </div>
+
+      <!-- 2. Oral / Buzzer Reveal Area -->
+      <div id="area-oral" class="hidden space-y-3">
+        <div class="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 text-center text-sm text-amber-800 dark:text-amber-300 font-medium">
+          🗣️ みんなで誰のツイートか予想しよう！決まったら下のボタンで正解発表！
+        </div>
+        <button id="btn-oral-reveal" onclick="revealOralAnswer()" class="w-full py-4 px-6 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-amber-500/25 transition-all active:scale-[0.98]">
+          👀 答えを見る（正解発表）
+        </button>
+
+        <!-- Self-grading buttons shown after oral reveal -->
+        <div id="oral-self-grade" class="hidden grid grid-cols-2 gap-3 pt-1">
+          <button onclick="recordOralGrade(true)" class="py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base shadow-sm transition-all active:scale-95">
+            ⭕ 正解した！
+          </button>
+          <button onclick="recordOralGrade(false)" class="py-3.5 px-4 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm sm:text-base shadow-sm transition-all active:scale-95">
+            ❌ 外れた…
+          </button>
+        </div>
+      </div>
+
+      <!-- Next Question Button (Shown after answer is revealed) -->
+      <div id="area-next" class="hidden pt-1 animate-pop-in">
+        <button id="btn-next-question" onclick="nextQuestion()" class="w-full py-4 px-6 rounded-full bg-xblue-500 hover:bg-xblue-600 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-xblue-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+          <span>次のツイートを表示</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: RESULT SCREEN ==================== -->
+    <section id="view-result" class="hidden space-y-6 animate-pop-in">
+      <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl p-6 sm:p-8 shadow-md text-center space-y-5">
+        <div class="inline-block px-3.5 py-1 rounded-full bg-xblue-500/10 text-xblue-600 dark:text-xblue-500 text-xs font-extrabold">
+          結果発表
+        </div>
+
+        <!-- Rank Badge -->
+        <div class="space-y-1">
+          <div id="result-rank-emoji" class="text-5xl sm:text-6xl mb-2">👑</div>
+          <h2 id="result-rank-title" class="text-2xl sm:text-3xl font-black tracking-tight">
+            身内マスター！
+          </h2>
+          <p id="result-rank-desc" class="text-sm text-slate-500 dark:text-xdark-muted">
+            完全に身内の思考回路を掌握しています。
+          </p>
+        </div>
+
+        <!-- Score Metrics Grid -->
+        <div class="grid grid-cols-3 gap-3 pt-2">
+          <div class="bg-slate-50 dark:bg-zinc-900/80 border border-slate-100 dark:border-xdark-border rounded-2xl p-3.5">
+            <div class="text-xs font-bold text-slate-400">正解数</div>
+            <div class="text-xl sm:text-2xl font-black mt-0.5 text-emerald-500">
+              <span id="res-correct">0</span><span class="text-sm text-slate-400 font-bold">/<span id="res-total">0</span></span>
+            </div>
+          </div>
+          <div class="bg-slate-50 dark:bg-zinc-900/80 border border-slate-100 dark:border-xdark-border rounded-2xl p-3.5">
+            <div class="text-xs font-bold text-slate-400">正答率</div>
+            <div class="text-xl sm:text-2xl font-black mt-0.5 text-xblue-500">
+              <span id="res-accuracy">0</span>%
+            </div>
+          </div>
+          <div class="bg-slate-50 dark:bg-zinc-900/80 border border-slate-100 dark:border-xdark-border rounded-2xl p-3.5">
+            <div class="text-xs font-bold text-slate-400">最大連続</div>
+            <div class="text-xl sm:text-2xl font-black mt-0.5 text-amber-500">
+              <span id="res-max-streak">0</span>🔥
+            </div>
+          </div>
+        </div>
+
+        <!-- Share & Action Buttons -->
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <button onclick="copyResultText()" class="flex-1 py-3.5 px-5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-black font-extrabold text-sm transition-all active:scale-95 flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>結果をコピーして共有</span>
+          </button>
+          <button onclick="startGame()" class="flex-1 py-3.5 px-5 rounded-full bg-xblue-500 hover:bg-xblue-600 text-white font-extrabold text-sm shadow-md shadow-xblue-500/20 transition-all active:scale-95">
+            もう1回遊ぶ
+          </button>
+          <button onclick="goHome()" class="py-3.5 px-5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 font-bold text-sm transition-all active:scale-95">
+            トップへ
+          </button>
+        </div>
+      </div>
+
+      <!-- Review History Section -->
+      <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <h3 class="font-extrabold text-base flex items-center justify-between">
+          <span>今回の出題振り返り</span>
+          <span class="text-xs font-normal text-slate-400">全 <span id="res-history-count">0</span> 問</span>
+        </h3>
+        <div id="result-history-list" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+          <!-- History items injected here -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== DATA MANAGEMENT MODAL ==================== -->
+  <div id="modal-data" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl animate-pop-in overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-xdark-border flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-black text-lg">身内ツイート データ管理</h3>
+          <p class="text-xs text-slate-500 dark:text-xdark-muted">データはブラウザに自動保存されます</p>
+        </div>
+        <button onclick="closeDataModal()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="flex border-b border-slate-200 dark:border-xdark-border px-4 bg-slate-50/50 dark:bg-zinc-900/50 shrink-0">
+        <button onclick="switchModalTab('list')" id="tab-btn-list" class="modal-tab-btn px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-xblue-500 text-xblue-500">
+          📝 一覧・個別追加
+        </button>
+        <button onclick="switchModalTab('bulk')" id="tab-btn-bulk" class="modal-tab-btn px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+          📋 一括コピペ登録
+        </button>
+        <button onclick="switchModalTab('share')" id="tab-btn-share" class="modal-tab-btn px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+          📤 共有・バックアップ
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-5">
+
+        <!-- TAB 1: LIST & INDIVIDUAL ADD/EDIT -->
+        <div id="modal-tab-list" class="space-y-5">
+          <!-- Add Single Tweet Form -->
+          <form onsubmit="handleAddSingleTweet(event)" class="bg-slate-50 dark:bg-zinc-900/80 border border-slate-200 dark:border-xdark-border rounded-2xl p-4 space-y-3">
+            <div class="text-xs font-extrabold text-slate-500 uppercase tracking-wider">新しいツイートを追加</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="sm:col-span-1">
+                <input type="text" id="input-author" list="existing-authors" required placeholder="投稿者名 (例: 健太)" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-xdark-card border border-slate-300 dark:border-xdark-border text-sm font-medium focus:outline-none focus:border-xblue-500" />
+                <datalist id="existing-authors"></datalist>
+              </div>
+              <div class="sm:col-span-2">
+                <input type="text" id="input-handle" placeholder="ID (任意 例: @kenta_game)" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-xdark-card border border-slate-300 dark:border-xdark-border text-sm focus:outline-none focus:border-xblue-500" />
+              </div>
+            </div>
+            <div>
+              <textarea id="input-content" rows="2" required placeholder="ツイート本文を入力（改行もOK）" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-xdark-card border border-slate-300 dark:border-xdark-border text-sm focus:outline-none focus:border-xblue-500"></textarea>
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="px-5 py-2 rounded-full bg-xblue-500 hover:bg-xblue-600 text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95">
+                ＋ リストに追加
+              </button>
+            </div>
+          </form>
+
+          <!-- Filter & Search -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-500">絞り込み:</span>
+              <select id="filter-author-select" onchange="renderTweetList()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-xdark-border text-xs font-bold focus:outline-none">
+                <option value="ALL">すべてのメンバー</option>
+              </select>
+            </div>
+            <button onclick="confirmClearAll()" class="text-xs font-bold text-rose-500 hover:underline">
+              全データ削除
+            </button>
+          </div>
+
+          <!-- Registered Tweets List -->
+          <div id="manage-tweet-list" class="space-y-2.5">
+            <!-- Items injected via JS -->
+          </div>
+        </div>
+
+        <!-- TAB 2: BULK IMPORT (CSV / TEXT) -->
+        <div id="modal-tab-bulk" class="hidden space-y-4">
+          <div class="bg-xblue-500/10 border border-xblue-500/20 rounded-2xl p-4 text-xs sm:text-sm space-y-1.5">
+            <div class="font-bold text-xblue-600 dark:text-xblue-400">💡 まとめて登録する方法</div>
+            <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+              1行につき1ツイートで、<code class="px-1.5 py-0.5 rounded bg-white dark:bg-black font-mono text-xs">名前, ツイート内容</code>（カンマ区切り）またはスプレッドシートからのコピペ（タブ区切り）で貼り付けてください。
+            </p>
+          </div>
+
+          <textarea id="bulk-textarea" rows="8" placeholder="健太, またガチャ爆死したんだけど確率表記バグってない？&#10;美咲, 駅前のタピオカ屋なくなってるの知らなくて泣いた&#10;翔太, 結局オールで課題終わらせた、俺は最強" class="w-full p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900 border border-slate-300 dark:border-xdark-border text-sm font-mono focus:outline-none focus:border-xblue-500"></textarea>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" id="bulk-replace-mode" class="rounded text-xblue-500 focus:ring-0">
+              <span>既存データを消して置き換える</span>
+            </label>
+            <button onclick="handleBulkImport()" class="px-6 py-2.5 rounded-full bg-xblue-500 hover:bg-xblue-600 text-white text-sm font-extrabold shadow-sm transition-all active:scale-95">
+              一括インポート実行
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: JSON EXPORT / IMPORT & RESET -->
+        <div id="modal-tab-share" class="hidden space-y-5">
+          <!-- Export -->
+          <div class="space-y-2">
+            <h4 class="font-bold text-sm">1. データを友達に送る（エクスポート）</h4>
+            <p class="text-xs text-slate-500 dark:text-xdark-muted">
+              作成した身内ツイート集をJSONテキストとしてコピーし、LINEやDiscordで友達に送れます。
+            </p>
+            <div class="flex gap-2">
+              <button onclick="exportJsonToClipboard()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-black text-xs font-bold hover:opacity-90 transition-opacity">
+                📋 JSONデータをコピー
+              </button>
+              <button onclick="downloadJsonFile()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-xs font-bold hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors">
+                💾 ファイル保存 (.json)
+              </button>
+            </div>
+          </div>
+
+          <hr class="border-slate-200 dark:border-xdark-border" />
+
+          <!-- Import -->
+          <div class="space-y-2">
+            <h4 class="font-bold text-sm">2. 友達のデータを取り込む（インポート）</h4>
+            <textarea id="json-import-textarea" rows="4" placeholder='ここに共有されたJSONデータを貼り付け...' class="w-full p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-300 dark:border-xdark-border text-xs font-mono focus:outline-none focus:border-xblue-500"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <label class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-xs font-bold cursor-pointer hover:bg-slate-200 dark:hover:bg-zinc-700">
+                📂 JSONファイルを選択
+                <input type="file" accept=".json" onchange="handleJsonFileUpload(event)" class="hidden" />
+              </label>
+              <button onclick="importJsonFromText()" class="px-5 py-2 rounded-full bg-xblue-500 hover:bg-xblue-600 text-white text-xs font-bold">
+                読み込む
+              </button>
+            </div>
+          </div>
+
+          <hr class="border-slate-200 dark:border-xdark-border" />
+
+          <!-- Reset to Default -->
+          <div class="flex items-center justify-between bg-rose-500/5 border border-rose-500/20 rounded-2xl p-4">
+            <div>
+              <div class="font-bold text-sm text-rose-600 dark:text-rose-400">初期サンプルデータに戻す</div>
+              <div class="text-xs text-slate-500 dark:text-xdark-muted">最初に用意されていた架空の身内データにリセットします</div>
+            </div>
+            <button onclick="resetToDefaultData()" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shrink-0">
+              リセット
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-xdark-border bg-slate-50 dark:bg-zinc-900/50 flex justify-end shrink-0">
+        <button onclick="closeDataModal()" class="px-6 py-2 rounded-full bg-slate-800 dark:bg-white text-white dark:text-black text-sm font-bold">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Dialog Modal (Replaces window.confirm) -->
+  <div id="modal-confirm" class="fixed inset-0 z-[60] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-xdark-card border border-slate-200 dark:border-xdark-border rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-pop-in">
+      <h4 id="confirm-title" class="font-black text-lg">確認</h4>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeConfirmModal(false)" class="px-4 py-2 rounded-full bg-slate-100 dark:bg-zinc-800 text-sm font-bold">
+          キャンセル
+        </button>
+        <button onclick="closeConfirmModal(true)" class="px-5 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    /**
+     * 1. INITIAL DEFAULT DATA (Japanese SNS / Inner-circle vibes)
+     */
+    const DEFAULT_TWEETS = [
+      // 健太 (ゲーマー・夜型・ラーメン好き)
+      { id: 'd1', author: '健太', handle: '@kenta_fps', content: '「あと1勝したら寝る」って言い始めてからもう3時間経ってるんだが？？？' },
+      { id: 'd2', author: '健太', handle: '@kenta_fps', content: '深夜2時の家系ラーメン、背徳感という名のスパイスが効きすぎてて実質カロリーゼロ' },
+      { id: 'd3', author: '健太', handle: '@kenta_fps', content: '俺のエイムがガバいんじゃない、敵の当たり判定がスリムすぎるだけ' },
+      { id: 'd4', author: '健太', handle: '@kenta_fps', content: '明日の1限、出席点ないらしいし実質休講ってことでいいよな？' },
+
+      // 美咲 (カフェ巡り・感情豊か・よく物をなくす)
+      { id: 'd5', author: '美咲', handle: '@misaki_daily', content: 'ちょっと聞いて！！右のイヤホンだけ家で行方不明になって片耳生活3日目なんだけど！！' },
+      { id: 'd6', author: '美咲', handle: '@misaki_daily', content: '新作の抹茶フラペチーノ飲むためだけに今日1日生き延びた偉すぎる' },
+      { id: 'd7', author: '美咲', handle: '@misaki_daily', content: '電車の中で笑い堪えるの必死すぎて絶対変な顔してた自信ある無理ｗｗｗ' },
+      { id: 'd8', author: '美咲', handle: '@misaki_daily', content: '美容院で「毛先整えるくらいで」って言ったのに普通にボブになってて横転' },
+
+      // 翔太 (意識高い系に見えてズボラ・独特の語彙)
+      { id: 'd9', author: '翔太', handle: '@shota_log', content: 'タスクを細分化して優先度をつけたら、今日やらなくていい理由が完璧に証明された' },
+      { id: 'd10', author: '翔太', handle: '@shota_log', content: 'コンビニで「温めますか？」って聞かれて「大丈夫です」って答えたけど何が大丈夫なんだよ俺は' },
+      { id: 'd11', author: '翔太', handle: '@shota_log', content: 'サウナ後のオロポを摂取するためだけに労働している節がある' },
+      { id: 'd12', author: '翔太', handle: '@shota_log', content: '週末に観ようと思ってマイリストに入れた映画がもう48本溜まってる' },
+
+      // 葵 (オタク気質・インドア・猫好き)
+      { id: 'd13', author: '葵', handle: '@aoi_nyan22', content: '推しの供給が過多すぎて呼吸の仕方を忘れた、一旦森に帰ります' },
+      { id: 'd14', author: '葵', handle: '@aoi_nyan22', content: '休日に一歩も家から出ずにAmazonの配達員さんとしか喋ってない日、最高にQOL高い' },
+      { id: 'd15', author: '葵', handle: '@aoi_nyan22', content: '実家の猫がキーボードの上で寝始めたので今日の作業は強制終了です、対戦ありがとうございました' },
+      { id: 'd16', author: '葵', handle: '@aoi_nyan22', content: '「今度ごはん行こうね！」の"今度"って西暦何年のことですか？' },
+
+      // 大輝 (筋肉・アウトドア・雑な男飯)
+      { id: 'd17', author: '大輝', handle: '@daiki_muscle', content: '鶏むね肉とブロッコリーしか食ってないのに体調が過去最高に良い、人間って単純' },
+      { id: 'd18', author: '大輝', handle: '@daiki_muscle', content: '集合時間の5分前に「今起きた」ってLINE来るの、うちの界隈の伝統芸能か？' },
+      { id: 'd19', author: '大輝', handle: '@daiki_muscle', content: 'フライパンのままチャーハン食うと洗い物が減って地球環境に優しい' }
+    ];
+
+    const STORAGE_KEY = 'who_tweeted_data_v1';
+    const THEME_KEY = 'who_tweeted_theme_v1';
+
+    // Color palette for member avatars
+    const AVATAR_COLORS = [
+      'bg-sky-500 text-white',
+      'bg-rose-500 text-white',
+      'bg-amber-500 text-white',
+      'bg-emerald-500 text-white',
+      'bg-violet-500 text-white',
+      'bg-indigo-500 text-white',
+      'bg-pink-500 text-white',
+      'bg-teal-500 text-white',
+      'bg-orange-500 text-white',
+      'bg-cyan-600 text-white'
+    ];
+
+    /**
+     * 2. APPLICATION STATE
+     */
+    let tweetsData = [];
+    let soundEnabled = true;
+
+    let gameConfig = {
+      mode: 'all',      // 'all' | '10' | 'endless'
+      style: 'choice'   // 'choice' | 'oral'
+    };
+
+    let gameState = {
+      queue: [],
+      currentIndex: 0,
+      currentTweet: null,
+      answered: false,
+      correctCount: 0,
+      totalAnswered: 0,
+      streak: 0,
+      maxStreak: 0,
+      history: [] // { tweet, guessedAuthor, isCorrect }
+    };
+
+    let confirmCallback = null;
+
+    /**
+     * 3. INITIALIZATION & THEME
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadTweetsFromStorage();
+      updateLobbyUI();
+    });
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, html.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+      showToast(soundEnabled ? '効果音 ON' : '効果音 OFF');
+    }
+
+    /**
+     * Synthesized Sound Effects using Tone.js (No external audio files needed)
+     */
+    function playSfx(type) {
+      if (!soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        if (Tone.context.state !== 'running') {
+          Tone.start();
+        }
+        const synth = new Tone.Synth({
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+        }).toDestination();
+        synth.volume.value = -8;
+
+        const now = Tone.now();
+        if (type === 'correct') {
+          synth.triggerAttackRelease('C5', '16n', now);
+          synth.triggerAttackRelease('E5', '16n', now + 0.08);
+          synth.triggerAttackRelease('G5', '8n', now + 0.16);
+        } else if (type === 'wrong') {
+          synth.triggerAttackRelease('Eb3', '8n', now);
+          synth.triggerAttackRelease('C3', '4n', now + 0.12);
+        } else if (type === 'pop') {
+          synth.triggerAttackRelease('G4', '32n', now);
+        } else if (type === 'reveal') {
+          synth.triggerAttackRelease('A4', '16n', now);
+          synth.triggerAttackRelease('D5', '8n', now + 0.07);
+        }
+      } catch (e) {
+        // Ignore audio errors on restricted browsers
+      }
+    }
+
+    /**
+     * 4. STORAGE & DATA HELPERS
+     */
+    function loadTweetsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            tweetsData = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load from storage', e);
+      }
+      tweetsData = JSON.parse(JSON.stringify(DEFAULT_TWEETS));
+      saveTweetsToStorage();
+    }
+
+    function saveTweetsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tweetsData));
+      } catch (e) {
+        showToast('保存容量の上限に達しました', 'error');
+      }
+      updateLobbyUI();
+    }
+
+    function getUniqueAuthors() {
+      const map = new Map();
+      tweetsData.forEach(t => {
+        const name = t.author.trim();
+        if (!name) return;
+        if (!map.has(name)) {
+          map.set(name, {
+            name,
+            handle: t.handle || generateDefaultHandle(name),
+            count: 0,
+            colorClass: AVATAR_COLORS[map.size % AVATAR_COLORS.length]
+          });
+        }
+        map.get(name).count++;
+      });
+      return Array.from(map.values());
+    }
+
+    function generateDefaultHandle(name) {
+      // Create a plausible pseudo-handle from name hash
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const num = Math.abs(hash % 900) + 100;
+      return `@member_${num}`;
+    }
+
+    function getAuthorMeta(authorName) {
+      const authors = getUniqueAuthors();
+      return authors.find(a => a.name === authorName) || {
+        name: authorName,
+        handle: '@unknown',
+        colorClass: 'bg-slate-500 text-white'
+      };
+    }
+
+    /**
+     * 5. LOBBY & NAVIGATION UI
+     */
+    function updateLobbyUI() {
+      const authors = getUniqueAuthors();
+      document.getElementById('badge-total-tweets').textContent = tweetsData.length;
+      document.getElementById('lobby-member-count').textContent = authors.length;
+      document.getElementById('lobby-tweet-count').textContent = tweetsData.length;
+
+      const listEl = document.getElementById('lobby-members-list');
+      if (authors.length === 0) {
+        listEl.innerHTML = `<span class="text-xs text-rose-500 font-bold">ツイートが登録されていません。「データ管理」から追加してください！</span>`;
+        return;
+      }
+
+      listEl.innerHTML = authors.map(a => `
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-800/90 border border-slate-200 dark:border-xdark-border text-xs font-bold">
+          <span class="w-5 h-5 rounded-full ${a.colorClass} flex items-center justify-center text-[10px] font-black">
+            ${escapeHtml(a.name.charAt(0))}
+          </span>
+          <span>${escapeHtml(a.name)}</span>
+          <span class="text-slate-400 font-normal">(${a.count})</span>
+        </div>
+      `).join('');
+    }
+
+    function selectGameMode(mode) {
+      gameConfig.mode = mode;
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.classList.toggle('border-xblue-500', active);
+        btn.classList.toggle('bg-xblue-500/5', active);
+        btn.classList.toggle('dark:bg-xblue-500/10', active);
+        btn.classList.toggle('border-slate-200', !active);
+        btn.classList.toggle('dark:border-xdark-border', !active);
+      });
+    }
+
+    function selectAnswerStyle(style) {
+      gameConfig.style = style;
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        const active = btn.dataset.style === style;
+        btn.classList.toggle('border-xblue-500', active);
+        btn.classList.toggle('bg-xblue-500/5', active);
+        btn.classList.toggle('dark:bg-xblue-500/10', active);
+        btn.classList.toggle('border-slate-200', !active);
+        btn.classList.toggle('dark:border-xdark-border', !active);
+      });
+    }
+
+    function switchView(viewName) {
+      ['view-lobby', 'view-game', 'view-result'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(`view-${viewName}`).classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goHome() {
+      updateLobbyUI();
+      switchView('lobby');
+    }
+
+    /**
+     * 6. GAMEPLAY ENGINE
+     */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame() {
+      const authors = getUniqueAuthors();
+      if (tweetsData.length === 0 || authors.length < 2) {
+        showToast('ゲームを始めるには2人以上のメンバーとツイートが必要です', 'error');
+        openDataModal();
+        return;
+      }
+
+      let shuffled = shuffleArray(tweetsData);
+      if (gameConfig.mode === '10') {
+        shuffled = shuffled.slice(0, Math.min(10, shuffled.length));
+      }
+
+      gameState = {
+        queue: shuffled,
+        currentIndex: 0,
+        currentTweet: null,
+        answered: false,
+        correctCount: 0,
+        totalAnswered: 0,
+        streak: 0,
+        maxStreak: 0,
+        history: []
+      };
+
+      playSfx('pop');
+      switchView('game');
+      renderCurrentQuestion();
+    }
+
+    function toggleMidGameStyle() {
+      gameConfig.style = gameConfig.style === 'choice' ? 'oral' : 'choice';
+      updateAnswerAreaVisibility();
+      showToast(gameConfig.style === 'choice' ? '選択肢モードに切り替えました' : '口頭・早押しモードに切り替えました');
+    }
+
+    function updateAnswerAreaVisibility() {
+      const isChoice = gameConfig.style === 'choice';
+      document.getElementById('mid-style-label').textContent = isChoice ? '選択肢モード' : '口頭モード';
+
+      if (gameState.answered) {
+        // Keep current layout visible so user sees highlighted button or oral result
+        return;
+      }
+
+      document.getElementById('area-choices').classList.toggle('hidden', !isChoice);
+      document.getElementById('area-oral').classList.toggle('hidden', isChoice);
+    }
+
+    function renderCurrentQuestion() {
+      // Handle endless refill
+      if (gameConfig.mode === 'endless' && gameState.currentIndex >= gameState.queue.length) {
+        let nextBatch = shuffleArray(tweetsData);
+        // Avoid immediate repeat of the very last tweet
+        if (nextBatch.length > 1 && gameState.currentTweet && nextBatch[0].id === gameState.currentTweet.id) {
+          [nextBatch[0], nextBatch[1]] = [nextBatch[1], nextBatch[0]];
+        }
+        gameState.queue = nextBatch;
+        gameState.currentIndex = 0;
+      }
+
+      // Check end of finite game
+      if (gameConfig.mode !== 'endless' && gameState.currentIndex >= gameState.queue.length) {
+        showResults();
+        return;
+      }
+
+      const tweet = gameState.queue[gameState.currentIndex];
+      gameState.currentTweet = tweet;
+      gameState.answered = false;
+
+      // Update Top Stats
+      const qNum = gameState.totalAnswered + 1;
+      const badgeText = gameConfig.mode === 'endless'
+        ? `第 ${qNum} 問 (エンドレス)`
+        : `第 ${qNum} / ${gameState.queue.length} 問`;
+      document.getElementById('game-progress-badge').textContent = badgeText;
+      document.getElementById('stat-correct').textContent = gameState.correctCount;
+      document.getElementById('stat-streak').textContent = gameState.streak;
+
+      // Reset Card Animation
+      const card = document.getElementById('tweet-card');
+      card.classList.remove('animate-pop-in', 'animate-shake', 'animate-flip-reveal', 'ring-2', 'ring-emerald-500', 'ring-rose-500');
+      void card.offsetWidth; // trigger reflow
+      card.classList.add('animate-pop-in');
+
+      // Mask Author Info
+      const avatarEl = document.getElementById('post-avatar');
+      avatarEl.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-200 dark:bg-zinc-800 flex items-center justify-center text-xl sm:text-2xl font-black text-slate-400 dark:text-zinc-500 select-none shrink-0 border-2 border-slate-100 dark:border-zinc-700 transition-all';
+      avatarEl.textContent = '？';
+
+      const nameEl = document.getElementById('post-author-name');
+      nameEl.className = 'font-extrabold text-base sm:text-lg tracking-tight text-slate-400 dark:text-zinc-500';
+      nameEl.textContent = '？？？';
+
+      document.getElementById('post-verified-badge').classList.add('hidden');
+      document.getElementById('post-author-handle').textContent = '@mystery_member';
+      document.getElementById('reveal-banner').classList.add('hidden');
+
+      // Set Tweet Content & Realistic Random Metadata
+      document.getElementById('post-content').textContent = tweet.content;
+      document.getElementById('post-timestamp').textContent = generatePseudoTimestamp(tweet.content);
+
+      const seed = tweet.content.length;
+      document.getElementById('metric-reply').textContent = (seed % 5);
+      document.getElementById('metric-rt').textContent = (seed % 3);
+      document.getElementById('metric-like').textContent = (seed % 14) + 1;
+      document.getElementById('metric-view').textContent = ((seed * 17) % 180) + 24;
+
+      // Render Choice Buttons
+      renderChoiceButtons();
+
+      // Reset Oral UI
+      document.getElementById('btn-oral-reveal').classList.remove('hidden');
+      document.getElementById('oral-self-grade').classList.add('hidden');
+      document.getElementById('area-next').classList.add('hidden');
+
+      updateAnswerAreaVisibility();
+    }
+
+    function generatePseudoTimestamp(text) {
+      let h = 0;
+      for (let i = 0; i < text.length; i++) h += text.charCodeAt(i);
+      const isPm = (h % 3) !== 0;
+      const hour = (h % 12) + 1;
+      const min = String((h * 7) % 60).padStart(2, '0');
+      const month = (h % 12) + 1;
+      const day = (h % 28) + 1;
+      return `${isPm ? '午後' : '午前'}${hour}:${min} · 2025年${month}月${day}日`;
+    }
+
+    function renderChoiceButtons() {
+      const authors = getUniqueAuthors();
+      const grid = document.getElementById('choices-grid');
+
+      grid.innerHTML = authors.map(author => `
+        <button
+          type="button"
+          data-author="${escapeHtml(author.name)}"
+          onclick="submitChoiceAnswer('${escapeAttr(author.name)}')"
+          class="choice-btn tap-highlight-none p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-xdark-card hover:bg-slate-50 dark:hover:bg-zinc-800/90 border-2 border-slate-200 dark:border-xdark-border hover:border-xblue-500 dark:hover:border-xblue-500 transition-all active:scale-95 flex items-center gap-2.5 text-left shadow-sm"
+        >
+          <span class="w-8 h-8 rounded-full ${author.colorClass} flex items-center justify-center text-xs font-black shrink-0">
+            ${escapeHtml(author.name.charAt(0))}
+          </span>
+          <span class="font-bold text-sm truncate">${escapeHtml(author.name)}</span>
+        </button>
+      `).join('');
+    }
+
+    /**
+     * Handle Choice Mode Answer
+     */
+    function submitChoiceAnswer(selectedAuthor) {
+      if (gameState.answered) return;
+      gameState.answered = true;
+
+      const actualAuthor = gameState.currentTweet.author.trim();
+      const isCorrect = selectedAuthor === actualAuthor;
+
+      // Update scores
+      gameState.totalAnswered++;
+      if (isCorrect) {
+        gameState.correctCount++;
+        gameState.streak++;
+        if (gameState.streak > gameState.maxStreak) gameState.maxStreak = gameState.streak;
+        playSfx('correct');
+        if (gameState.streak >= 3 && typeof confetti === 'function') {
+          confetti({ particleCount: 45, spread: 60, origin: { y: 0.7 } });
+        }
+      } else {
+        gameState.streak = 0;
+        playSfx('wrong');
+      }
+
+      gameState.history.push({
+        tweet: gameState.currentTweet,
+        guessedAuthor: selectedAuthor,
+        isCorrect
+      });
+
+      // Update stats bar
+      document.getElementById('stat-correct').textContent = gameState.correctCount;
+      document.getElementById('stat-streak').textContent = gameState.streak;
+
+      // Highlight buttons
+      document.querySelectorAll('.choice-btn').forEach(btn => {
+        btn.disabled = true;
+        const btnAuthor = btn.dataset.author;
+        btn.classList.remove('hover:border-xblue-500', 'dark:hover:border-xblue-500');
+
+        if (btnAuthor === actualAuthor) {
+          btn.classList.remove('border-slate-200', 'dark:border-xdark-border');
+          btn.classList.add('border-emerald-500', 'bg-emerald-500/10', 'dark:bg-emerald-500/20');
+        } else if (btnAuthor === selectedAuthor && !isCorrect) {
+          btn.classList.remove('border-slate-200', 'dark:border-xdark-border');
+          btn.classList.add('border-rose-500', 'bg-rose-500/10', 'dark:bg-rose-500/20', 'opacity-80');
+        } else {
+          btn.classList.add('opacity-45');
+        }
+      });
+
+      revealAuthorOnCard(isCorrect ? 'correct' : 'wrong', actualAuthor, selectedAuthor);
+      showNextButton();
+    }
+
+    /**
+     * Handle Oral / Buzzer Mode Reveal
+     */
+    function revealOralAnswer() {
+      if (gameState.answered) return;
+      gameState.answered = true;
+
+      const actualAuthor = gameState.currentTweet.author.trim();
+      playSfx('reveal');
+
+      document.getElementById('btn-oral-reveal').classList.add('hidden');
+      document.getElementById('oral-self-grade').classList.remove('hidden');
+
+      revealAuthorOnCard('oral', actualAuthor, null);
+    }
+
+    function recordOralGrade(isCorrect) {
+      const actualAuthor = gameState.currentTweet.author.trim();
+      gameState.totalAnswered++;
+      if (isCorrect) {
+        gameState.correctCount++;
+        gameState.streak++;
+        if (gameState.streak > gameState.maxStreak) gameState.maxStreak = gameState.streak;
+        playSfx('correct');
+      } else {
+        gameState.streak = 0;
+        playSfx('wrong');
+      }
+
+      gameState.history.push({
+        tweet: gameState.currentTweet,
+        guessedAuthor: isCorrect ? actualAuthor : '（口頭で不正解）',
+        isCorrect
+      });
+
+      document.getElementById('stat-correct').textContent = gameState.correctCount;
+      document.getElementById('stat-streak').textContent = gameState.streak;
+      document.getElementById('oral-self-grade').classList.add('hidden');
+
+      showNextButton();
+    }
+
+    /**
+     * Reveal Author Identity on the X Post Card
+     */
+    function revealAuthorOnCard(resultType, actualAuthor, guessedAuthor) {
+      const meta = getAuthorMeta(actualAuthor);
+      const card = document.getElementById('tweet-card');
+
+      // Avatar & Name Reveal
+      const avatarEl = document.getElementById('post-avatar');
+      avatarEl.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-full ${meta.colorClass} flex items-center justify-center text-xl sm:text-2xl font-black select-none shrink-0 shadow-sm transition-all`;
+      avatarEl.textContent = actualAuthor.charAt(0);
+
+      const nameEl = document.getElementById('post-author-name');
+      nameEl.className = 'font-extrabold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white';
+      nameEl.textContent = actualAuthor;
+
+      document.getElementById('post-verified-badge').classList.remove('hidden');
+      document.getElementById('post-author-handle').textContent = meta.handle;
+
+      // Top Banner Styling
+      const banner = document.getElementById('reveal-banner');
+      const bannerIcon = document.getElementById('reveal-banner-icon');
+      const bannerText = document.getElementById('reveal-banner-text');
+      const bannerSub = document.getElementById('reveal-banner-sub');
+
+      banner.classList.remove('hidden', 'bg-emerald-500/15', 'text-emerald-700', 'dark:text-emerald-300', 'bg-rose-500/15', 'text-rose-700', 'dark:text-rose-300', 'bg-xblue-500/15', 'text-xblue-700', 'dark:text-xblue-300');
+
+      if (resultType === 'correct') {
+        card.classList.add('ring-2', 'ring-emerald-500', 'animate-flip-reveal');
+        banner.classList.add('bg-emerald-500/15', 'text-emerald-700', 'dark:text-emerald-300');
+        bannerIcon.textContent = '🎉';
+        bannerText.textContent = `正解！「${actualAuthor}」のツイートでした！`;
+        bannerSub.textContent = gameState.streak >= 2 ? `${gameState.streak}連続正解中！` : 'ナイス推理！';
+      } else if (resultType === 'wrong') {
+        card.classList.add('ring-2', 'ring-rose-500', 'animate-shake');
+        banner.classList.add('bg-rose-500/15', 'text-rose-700', 'dark:text-rose-300');
+        bannerIcon.textContent = '💥';
+        bannerText.textContent = `残念… 正解は「${actualAuthor}」！`;
+        bannerSub.textContent = `あなたの予想: ${guessedAuthor}`;
+      } else {
+        card.classList.add('ring-2', 'ring-xblue-500', 'animate-flip-reveal');
+        banner.classList.add('bg-xblue-500/15', 'text-xblue-700', 'dark:text-xblue-300');
+        bannerIcon.textContent = '💡';
+        bannerText.textContent = `投稿者は「${actualAuthor}」でした！`;
+        bannerSub.textContent = 'みんなの予想は当たった？';
+      }
+    }
+
+    function showNextButton() {
+      const areaNext = document.getElementById('area-next');
+      const btnNext = document.getElementById('btn-next-question');
+      const isLast = gameConfig.mode !== 'endless' && (gameState.currentIndex + 1 >= gameState.queue.length);
+
+      btnNext.querySelector('span').textContent = isLast ? '結果発表を見る 🏆' : '次のツイートを表示';
+      areaNext.classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      gameState.currentIndex++;
+      playSfx('pop');
+      renderCurrentQuestion();
+    }
+
+    function finishGameEarly() {
+      if (gameState.totalAnswered === 0) {
+        goHome();
+        return;
+      }
+      showResults();
+    }
+
+    /**
+     * 7. RESULTS SCREEN
+     */
+    function showResults() {
+      switchView('result');
+
+      const total = gameState.totalAnswered;
+      const correct = gameState.correctCount;
+      const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+      document.getElementById('res-correct').textContent = correct;
+      document.getElementById('res-total').textContent = total;
+      document.getElementById('res-accuracy').textContent = accuracy;
+      document.getElementById('res-max-streak').textContent = gameState.maxStreak;
+
+      // Rank Determination
+      let emoji = '🤔';
+      let title = 'まだまだこれから！';
+      let desc = 'もっと身内のタイムラインを監視しよう。';
+
+      if (accuracy === 100 && total >= 3) {
+        emoji = '👑';
+        title = '完璧なる身内マスター！';
+        desc = '文面だけで全員の脳内が丸見え。怖いくらいの理解度です。';
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
+        }
+      } else if (accuracy >= 80) {
+        emoji = '🔥';
+        title = '古参の親友レベル！';
+        desc = '口調やクセを完全に把握しています。さすがの観察眼！';
+      } else if (accuracy >= 50) {
+        emoji = '👍';
+        title = 'なかなかの理解度！';
+        desc = '特徴的なツイートはバッチリ見抜けています。';
+      }
+
+      document.getElementById('result-rank-emoji').textContent = emoji;
+      document.getElementById('result-rank-title').textContent = title;
+      document.getElementById('result-rank-desc').textContent = desc;
+
+      // Render History Review
+      document.getElementById('res-history-count').textContent = gameState.history.length;
+      const historyList = document.getElementById('result-history-list');
+
+      historyList.innerHTML = gameState.history.map((item, idx) => {
+        const meta = getAuthorMeta(item.tweet.author);
+        return `
+          <div class="p-3.5 rounded-2xl border ${item.isCorrect ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-black px-2 py-0.5 rounded-full ${item.isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">
+                  ${item.isCorrect ? '⭕ 正解' : '❌ 不正解'}
+                </span>
+                <span class="w-5 h-5 rounded-full ${meta.colorClass} flex items-center justify-center text-[10px] font-black">
+                  ${escapeHtml(item.tweet.author.charAt(0))}
+                </span>
+                <span class="font-extrabold text-sm">${escapeHtml(item.tweet.author)}</span>
+              </div>
+              ${!item.isCorrect ? `<span class="text-[11px] text-rose-500 font-bold">回答: ${escapeHtml(item.guessedAuthor)}</span>` : ''}
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.tweet.content)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyResultText() {
+      const total = gameState.totalAnswered;
+      const correct = gameState.correctCount;
+      const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
+      const rankTitle = document.getElementById('result-rank-title').textContent;
+
+      const text = `【誰のツイート？身内ポスト当てクイズ】\n結果: ${total}問中 ${correct}問正解！（正答率 ${accuracy}% / 最大連続 ${gameState.maxStreak}問）\n称号:「${rankTitle}」\n#誰のツイートクイズ`;
+
+      copyToClipboard(text);
+      showToast('結果をクリップボードにコピーしました！');
+    }
+
+    /**
+     * 8. DATA MANAGEMENT MODAL & CRUD
+     */
+    function openDataModal() {
+      document.getElementById('modal-data').classList.remove('hidden');
+      switchModalTab('list');
+      renderTweetList();
+    }
+
+    function closeDataModal() {
+      document.getElementById('modal-data').classList.add('hidden');
+      updateLobbyUI();
+    }
+
+    function switchModalTab(tabName) {
+      ['list', 'bulk', 'share'].forEach(t => {
+        document.getElementById(`modal-tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.classList.remove('border-xblue-500', 'text-xblue-500');
+        btn.classList.add('border-transparent', 'text-slate-500');
+      });
+
+      document.getElementById(`modal-tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      activeBtn.classList.remove('border-transparent', 'text-slate-500');
+      activeBtn.classList.add('border-xblue-500', 'text-xblue-500');
+    }
+
+    function renderTweetList() {
+      const authors = getUniqueAuthors();
+
+      // Update datalist for quick author autocomplete
+      const datalist = document.getElementById('existing-authors');
+      datalist.innerHTML = authors.map(a => `<option value="${escapeHtml(a.name)}">`).join('');
+
+      // Update filter dropdown
+      const filterSelect = document.getElementById('filter-author-select');
+      const currentFilter = filterSelect.value;
+      filterSelect.innerHTML = `<option value="ALL">すべてのメンバー (${tweetsData.length}件)</option>` +
+        authors.map(a => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)} (${a.count}件)</option>`).join('');
+      if (authors.some(a => a.name === currentFilter)) {
+        filterSelect.value = currentFilter;
+      }
+
+      const selectedAuthor = filterSelect.value;
+      const filtered = selectedAuthor === 'ALL'
+        ? tweetsData
+        : tweetsData.filter(t => t.author.trim() === selectedAuthor);
+
+      const listContainer = document.getElementById('manage-tweet-list');
+      if (filtered.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-8 text-sm text-slate-400">
+            表示するツイートがありません。上のフォームから追加してください。
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = filtered.slice().reverse().map(t => {
+        const meta = getAuthorMeta(t.author.trim());
+        return `
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-xdark-border flex items-start justify-between gap-3 group">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <span class="w-7 h-7 rounded-full ${meta.colorClass} flex items-center justify-center text-xs font-black shrink-0 mt-0.5">
+                ${escapeHtml(t.author.trim().charAt(0))}
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-xs sm:text-sm">${escapeHtml(t.author)}</span>
+                  <span class="text-[11px] text-slate-400 truncate">${escapeHtml(meta.handle)}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-1 whitespace-pre-wrap break-words">${escapeHtml(t.content)}</p>
+              </div>
+            </div>
+            <button onclick="deleteTweet('${escapeAttr(t.id)}')" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleAddSingleTweet(e) {
+      e.preventDefault();
+      const author = document.getElementById('input-author').value.trim();
+      let handle = document.getElementById('input-handle').value.trim();
+      const content = document.getElementById('input-content').value.trim();
+
+      if (!author || !content) return;
+      if (handle && !handle.startsWith('@')) {
+        handle = '@' + handle;
+      }
+
+      // Inherit existing handle for same author if omitted
+      if (!handle) {
+        const existing = tweetsData.find(t => t.author.trim() === author && t.handle);
+        handle = existing ? existing.handle : generateDefaultHandle(author);
+      }
+
+      tweetsData.push({
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        author,
+        handle,
+        content
+      });
+
+      saveTweetsToStorage();
+      document.getElementById('input-content').value = '';
+      renderTweetList();
+      showToast(`「${author}」のツイートを追加しました！`);
+    }
+
+    function deleteTweet(id) {
+      tweetsData = tweetsData.filter(t => t.id !== id);
+      saveTweetsToStorage();
+      renderTweetList();
+      showToast('ツイートを削除しました');
+    }
+
+    function confirmClearAll() {
+      openConfirmModal(
+        '全データの削除',
+        '登録されているすべてのツイートデータを削除しますか？この操作は取り消せません。',
+        () => {
+          tweetsData = [];
+          saveTweetsToStorage();
+          renderTweetList();
+          showToast('すべてのデータを削除しました');
+        }
+      );
+    }
+
+    /**
+     * Bulk Import (CSV / Tab-separated)
+     */
+    function handleBulkImport() {
+      const rawText = document.getElementById('bulk-textarea').value.trim();
+      if (!rawText) {
+        showToast('テキストが入力されていません', 'error');
+        return;
+      }
+
+      const replaceMode = document.getElementById('bulk-replace-mode').checked;
+      const lines = rawText.split(/\r?\n/);
+      const newItems = [];
+
+      lines.forEach((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+
+        // Support Tab-separated (from Excel/Sheets) or Comma-separated (Japanese/English comma)
+        let separatorIndex = trimmed.indexOf('\t');
+        if (separatorIndex === -1) {
+          const commaIdx = trimmed.indexOf(',');
+          const jpCommaIdx = trimmed.indexOf('、');
+          if (commaIdx !== -1 && (jpCommaIdx === -1 || commaIdx < jpCommaIdx)) {
+            separatorIndex = commaIdx;
+          } else if (jpCommaIdx !== -1) {
+            separatorIndex = jpCommaIdx;
+          }
+        }
+
+        if (separatorIndex > 0) {
+          const author = trimmed.slice(0, separatorIndex).trim().replace(/^["']|["']$/g, '');
+          const content = trimmed.slice(separatorIndex + 1).trim().replace(/^["']|["']$/g, '');
+          if (author && content) {
+            newItems.push({
+              id: `bulk_${Date.now()}_${idx}`,
+              author,
+              handle: generateDefaultHandle(author),
+              content
+            });
+          }
+        }
+      });
+
+      if (newItems.length === 0) {
+        showToast('有効な行が見つかりませんでした。「名前, ツイート内容」の形式で入力してください', 'error');
+        return;
+      }
+
+      if (replaceMode) {
+        tweetsData = newItems;
+      } else {
+        tweetsData = tweetsData.concat(newItems);
+      }
+
+      saveTweetsToStorage();
+      document.getElementById('bulk-textarea').value = '';
+      switchModalTab('list');
+      renderTweetList();
+      showToast(`${newItems.length}件のツイートを一括登録しました！`);
+    }
+
+    /**
+     * JSON Export / Import / Reset
+     */
+    function exportJsonToClipboard() {
+      const jsonStr = JSON.stringify(tweetsData, null, 2);
+      copyToClipboard(jsonStr);
+      showToast('JSONデータをクリップボードにコピーしました！');
+    }
+
+    function downloadJsonFile() {
+      const jsonStr = JSON.stringify(tweetsData, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tweet_quiz_data_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSONファイルをダウンロードしました');
+    }
+
+    function importJsonFromText() {
+      const raw = document.getElementById('json-import-textarea').value.trim();
+      if (!raw) {
+        showToast('JSONテキストを貼り付けてください', 'error');
+        return;
+      }
+      applyImportedJson(raw);
+    }
+
+    function handleJsonFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        applyImportedJson(e.target.result);
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function applyImportedJson(rawJson) {
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (!Array.isArray(parsed)) throw new Error('Invalid format');
+
+        const valid = parsed.filter(item => item && typeof item.author === 'string' && typeof item.content === 'string')
+          .map((item, i) => ({
+            id: item.id || `imp_${Date.now()}_${i}`,
+            author: item.author.trim(),
+            handle: item.handle || generateDefaultHandle(item.author.trim()),
+            content: item.content.trim()
+          }));
+
+        if (valid.length === 0) throw new Error('No valid tweets');
+
+        tweetsData = valid;
+        saveTweetsToStorage();
+        document.getElementById('json-import-textarea').value = '';
+        switchModalTab('list');
+        renderTweetList();
+        showToast(`${valid.length}件のデータを読み込みました！`);
+      } catch (err) {
+        showToast('JSONの形式が正しくありません', 'error');
+      }
+    }
+
+    function resetToDefaultData() {
+      openConfirmModal(
+        '初期データへリセット',
+        '現在のデータを消去し、最初のサンプルデータ（5人・19ツイート）に戻しますか？',
+        () => {
+          tweetsData = JSON.parse(JSON.stringify(DEFAULT_TWEETS));
+          saveTweetsToStorage();
+          switchModalTab('list');
+          renderTweetList();
+          showToast('初期サンプルデータにリセットしました');
+        }
+      );
+    }
+
+    /**
+     * 9. UTILITIES (Custom Confirm, Toast, Clipboard, Escaping)
+     */
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal(confirmed) {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      if (confirmed && typeof confirmCallback === 'function') {
+        confirmCallback();
+      }
+      confirmCallback = null;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-900 dark:bg-white text-white dark:text-black';
+
+      toast.className = `${bgClass} px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold shadow-xl animate-pop-in text-center`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2400);
+    }
+
+    function copyToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+      } catch (err) {
+        console.error('Copy failed', err);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
